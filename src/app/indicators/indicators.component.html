@@ -45,6 +45,20 @@
       <section class="panel content-panel" aria-labelledby="history-heading">
         <h2 id="history-heading">Histórico anual</h2>
         <p>Ano civil · {{ indicator.unit }}. Anos com sobreposição de governos são identificados como transição.</p>
+        @if (hasSeriesBreaks()) {
+          <p class="chart-note">As linhas são interrompidas nas descontinuidades indicadas nas notas da tabela, inclusive quando há dado parcial.</p>
+        }
+        @if (hasSeriesBreaks() || transitionYearsInRange().length) {
+          <div class="chart-legend">
+            <strong>Legenda do gráfico:</strong>
+            @if (hasSeriesBreaks()) {
+              <span>Linha tracejada: quebra da série verificada; ponto preliminar isolado: dado parcial.</span>
+            }
+            @if (transitionYearsInRange().length) {
+              <span>Linha contínua: ano de transição entre governos, sem atribuição integral.</span>
+            }
+          </div>
+        }
         @if (observations().length) {
           <div #historyChart class="history-chart" role="img" [attr.aria-label]="'Gráfico histórico de ' + indicator.name + '. Dados disponíveis na tabela a seguir.'"></div>
           @if (transitionYearsInRange().length) {
@@ -89,7 +103,26 @@
         @if (!comparisonAvailable()) {
           <div class="empty-state"><strong>Comparação indisponível.</strong> Exige série verificada, homogênea, método adequado e proveniência rastreável para todas as observações. Dados demonstrativos ou pendentes não são comparados.</div>
         } @else {
-          <div #comparisonChart class="history-chart" role="img" [attr.aria-label]="'Gráfico de comparação de ' + indicator.name + ' entre governos. Dados detalhados na tabela a seguir.'"></div>
+          @if (indicator.comparison.segments; as segments) {
+            <div class="chart-legend">
+              <strong>Legenda dos gráficos:</strong>
+              @for (segment of segments; track segment.startYear) { <span>{{ segment.label }}.</span> }
+              <span>Linha tracejada: quebra metodológica; não compare diretamente os segmentos.</span>
+              <span>Linha contínua: transição entre Dilma 2 e Temer em 2016, sem atribuição do ano a nenhum governo.</span>
+            </div>
+            <h3 class="comparison-chart-heading">Valor final disponível</h3>
+            <p>Em telas menores, role os gráficos horizontalmente para ver todos os governos.</p>
+          }
+          <div class="comparison-chart-scroll" [attr.tabindex]="indicator.comparison.segments ? 0 : null" [attr.role]="indicator.comparison.segments ? 'region' : null" [attr.aria-label]="indicator.comparison.segments ? 'Gráfico de valores finais, com rolagem horizontal' : null">
+            <div #comparisonChart class="history-chart" [class.segmented-chart]="indicator.comparison.segments" role="img" [attr.aria-label]="'Gráfico de comparação de ' + indicator.name + ' entre governos. Dados detalhados na tabela a seguir.'"></div>
+          </div>
+          @if (indicator.comparison.segments) {
+            <h3 class="comparison-chart-heading">Variação entre o primeiro e o último valor disponível</h3>
+            <p>A variação exige ao menos duas observações e não representa necessariamente a mudança desde a posse.</p>
+            <div class="comparison-chart-scroll" tabindex="0" role="region" aria-label="Gráfico de variações, com rolagem horizontal">
+              <div #changeChart class="history-chart segmented-chart" role="img" [attr.aria-label]="'Variação de ' + indicator.name + ' entre observações disponíveis. Dados detalhados na tabela a seguir.'"></div>
+            </div>
+          }
           <div class="table-scroll">
             <table>
               <caption>Comparação por governo · cobertura sobre anos sem transição</caption>
@@ -101,9 +134,9 @@
                 }
               </tr></thead>
               <tbody>
-                @for (row of comparisons(); track row.government.id) {
+                @for (row of comparisons(); track row.government.id + '-' + row.startYear) {
                   <tr>
-                    <th scope="row">{{ row.government.name }} <small>{{ row.government.startYear }}–{{ row.government.endYear }}</small></th>
+                    <th scope="row">{{ row.government.name }} <small>{{ row.startYear }}@if (row.startYear !== row.endYear) {–{{ row.endYear }} }</small>@if (row.segmentLabel) { <small>{{ row.segmentLabel }}</small> }</th>
                     <td>{{ row.count }} / {{ row.expected }} anos</td>
                     <td>{{ row.incomplete ? 'Incompleta' : 'Completa' }}@if (row.transition) { · ano de transição excluído }</td>
                     <td>{{ row.first ? format(row.first.value) + ' (' + row.first.year + ')' : 'Indisponível' }}</td>
@@ -117,7 +150,7 @@
               </tbody>
             </table>
           </div>
-          <p>Períodos em curso, anos de transição excluídos e lacunas tornam a cobertura incompleta. A comparação não demonstra causalidade.</p>
+          <p>Períodos em curso, anos de transição excluídos, lacunas e divisões metodológicas tornam a cobertura incompleta. A comparação não demonstra causalidade.</p>
         }
       </section>
     }

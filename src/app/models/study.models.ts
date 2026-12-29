@@ -23,6 +23,7 @@ export interface IndicatorObservation {
   value: number | null;
   status: DataStatus;
   sourceIds: string[];
+  seriesBreakBefore?: boolean;
   note?: string;
   provenance?: {
     url: string;
@@ -34,6 +35,10 @@ export interface IndicatorObservation {
 export type IndicatorCategory = 'Economia' | 'Inflação' | 'Mercado de trabalho' | 'Contas públicas' | 'Investimentos';
 export type ComparisonMethod = 'mean' | 'endpoints' | 'unavailable';
 export type ComparisonChangeMetric = 'percentage-points' | 'percent' | 'absolute' | 'none';
+export interface ComparisonSegment {
+  startYear: number;
+  label: string;
+}
 
 export interface Indicator {
   id: string;
@@ -53,6 +58,7 @@ export interface Indicator {
     method: ComparisonMethod;
     changeMetric: ComparisonChangeMetric;
     homogeneous: boolean;
+    segments?: ComparisonSegment[];
     explanation: string;
   };
   updatedAt?: string;

@@ -1,0 +1,43 @@
+PIB SEMESTRAL — BRASIL, 2003 A 2026
+Fonte primária: IBGE — Sistema de Contas Nacionais Trimestrais / SIDRA.
+Tabela SIDRA: 1620
+Variável: 583 — Série encadeada do índice de volume trimestral
+Classificação: 11255 = 90707 (PIB a preços de mercado)
+Território: Brasil
+Unidade do índice: número-índice, base média 1995 = 100
+Série utilizada: sem ajuste sazonal.
+
+METODOLOGIA
+1. Para cada semestre, foi calculada a média aritmética dos dois índices
+   trimestrais correspondentes:
+   - 1º semestre: 1º e 2º trimestres.
+   - 2º semestre: 3º e 4º trimestres.
+2. A variação semestral do PIB real foi calculada contra o mesmo semestre
+   do ano anterior:
+   (média do índice no semestre atual / média do índice no mesmo semestre
+   do ano anterior - 1) * 100.
+3. Os índices e taxas foram gravados como valores fixos no CSV, sem fórmulas.
+4. 2026: o 1º semestre está completo. O 2º semestre está marcado como
+   incompleto, pois na data de referência (29/12/2026) o IBGE havia divulgado
+   somente até o 3º trimestre de 2026. Não foi estimado o 4º trimestre.
+
+OBSERVAÇÕES IMPORTANTES
+- O CSV apresenta crescimento real do volume produzido, não PIB nominal em R$.
+- A média semestral do índice é uma agregação calculada a partir dos índices
+  trimestrais oficiais; não é uma série semestral publicada diretamente
+  pelo IBGE.
+- A comparação com o mesmo semestre do ano anterior reduz a influência de
+  padrões sazonais, mas utiliza a série não dessazonalizada.
+- As Contas Nacionais Trimestrais são revisáveis; futuras revisões do IBGE
+  podem alterar os valores.
+- Não atribuir automaticamente a variação a um governo específico. O semestre
+  é uma unidade temporal; eventos, políticas e choques podem atravessar
+  mandatos e períodos.
+
+FONTES
+- IBGE — Sistema de Contas Nacionais Trimestrais:
+  https://www.ibge.gov.br/estatisticas/economicas/contas-nacionais/9300-contas-nacionais-trimestrais.html
+- IBGE — SIDRA, tabela 1620:
+  https://sidra.ibge.gov.br/tabela/1620
+- IBGE — API SIDRA (parâmetros da série):
+  https://apisidra.ibge.gov.br/values/t/1620/n1/1/v/583/p/all/c11255/90707

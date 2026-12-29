@@ -34,10 +34,29 @@
 
       <div class="section-row"><div><h2>Painel de indicadores</h2><p>Visão resumida das dimensões acompanhadas pelo estudo.</p></div><button class="text-button" (click)="navigate('indicators')">Ver todos os indicadores ↗</button></div>
       <div class="metric-grid">
-        <article class="metric-card"><div class="metric-top"><span>ATIVIDADE ECONÔMICA</span><span class="metric-icon cyan">↗</span></div><strong>PIB real</strong><div class="metric-value">— <small>% a.a.</small></div><div class="metric-foot"><span class="status-pill demo">Série demonstrativa</span><span>IBGE</span></div></article>
+        <article class="metric-card">
+          <div class="metric-top"><span>ATIVIDADE ECONÔMICA</span><span class="metric-icon cyan">↗</span></div>
+          <strong>PIB nominal · {{gdpNominal.annual.year}}</strong>
+          <div class="metric-value">R$ {{formatMetricValue(gdpNominal.annual.trillionsBrl)}} <small>trilhões</small></div>
+          <div class="metric-foot gdp-foot">Aproximadamente US$ {{formatMetricValue(gdpNominal.annual.trillionsUsdApprox)}} trilhões</div>
+          <div class="metric-foot gdp-foot">{{gdpNominal.quarterly.quarter}}º trimestre de {{gdpNominal.quarterly.year}}: R$ {{formatMetricValue(gdpNominal.quarterly.billionsBrl)}} bilhões</div>
+          <div class="metric-foot gdp-meta"><span class="status-pill pending">Conferência pendente</span><a class="gdp-source" [href]="gdpNominal.referenceUrl" target="_blank" rel="noopener noreferrer">Fonte: IBGE ↗</a></div>
+        </article>
         <article class="metric-card"><div class="metric-top"><span>PREÇOS</span><span class="metric-icon amber">◉</span></div><strong>IPCA</strong><div class="metric-value">{{formatMetricValue(latestIpcaObservation?.value)}} <small>% a.a.</small></div><div class="metric-foot"><span class="status-pill" [class.pending]="latestIpcaStatus!=='verified'">{{latestIpcaObservation?.year ?? '—'}} · {{latestIpcaStatus==='verified'?'Verificado':latestIpcaStatus==='preliminary'?'Preliminar':latestIpcaStatus==='illustrative'?'Demonstrativo':'Pendente'}}</span><span>IBGE</span></div></article>
         <article class="metric-card"><div class="metric-top"><span>MERCADO DE TRABALHO</span><span class="metric-icon green">⌁</span></div><strong>Desocupação</strong><div class="metric-value">— <small>%</small></div><div class="metric-foot"><span class="status-pill pending">A validar</span><span>IBGE</span></div></article>
-        <article class="metric-card"><div class="metric-top"><span>CONTAS PÚBLICAS</span><span class="metric-icon red">▤</span></div><strong>Dívida bruta</strong><div class="metric-value">— <small>% do PIB</small></div><div class="metric-foot"><span class="status-pill pending">A validar</span><span>Banco Central</span></div></article>
+        <article class="metric-card">
+          <div class="metric-top"><span>CONTAS PÚBLICAS</span><span class="metric-icon red">▤</span></div>
+          <strong>Dívida bruta</strong>
+          <div class="metric-value">{{formatMetricValue(latestDebt?.value)}} <small>% do PIB</small></div>
+          <div class="metric-foot">
+            @if (latestDebt; as debt) {
+              <span class="status-pill" [class.pending]="debt.csvStatus.startsWith('parcial_')">{{debt.referenceDate.slice(3)}} · {{debt.csvStatus.startsWith('parcial_') ? 'Parcial' : 'Fechamento anual'}}</span>
+            } @else {
+              <span class="status-pill pending">Sem dados</span>
+            }
+            <span>Banco Central</span>
+          </div>
+        </article>
       </div>
 
       <div class="chart-grid">

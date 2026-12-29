@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import * as echarts from 'echarts';
 import { AfterViewInit, ElementRef, ViewChild } from '@angular/core';
 import { GOVERNMENTS } from './data/governments';
-import { EVIDENCE, INDICATORS, PHASES } from './data/indicators';
+import { EVIDENCE, GDP_NOMINAL_SUMMARY, INDICATORS, PHASES } from './data/indicators';
+import { PUBLIC_DEBT_ROWS } from './data/public-debt';
 import { SOURCES } from './data/sources';
 import { IndicatorsComponent } from './indicators/indicators.component';
 
@@ -11,7 +12,8 @@ import { IndicatorsComponent } from './indicators/indicators.component';
   selector: 'app-root',
   standalone: true,
   imports: [CommonModule, IndicatorsComponent],
-  templateUrl: './app.component.html'
+  templateUrl: './app.component.html',
+  styleUrl: './app.component.css'
 })
 export class AppComponent implements AfterViewInit {
   @ViewChild('gdpChart') gdpChart?: ElementRef<HTMLDivElement>;
@@ -19,9 +21,11 @@ export class AppComponent implements AfterViewInit {
   private readonly metricNumberFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
   readonly governments = GOVERNMENTS;
+  readonly gdpNominal = GDP_NOMINAL_SUMMARY;
   readonly latestIpcaObservation = INDICATORS.find(indicator => indicator.id === 'inflation')
     ?.observations.slice().sort((a, b) => b.year - a.year)[0];
   readonly latestIpcaStatus = this.latestIpcaObservation?.status;
+  readonly latestDebt = PUBLIC_DEBT_ROWS.slice().sort((a, b) => b.year - a.year).at(0);
   readonly evidence = EVIDENCE;
   readonly phases = PHASES;
   readonly sources = SOURCES;

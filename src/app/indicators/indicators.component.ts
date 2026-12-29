@@ -3,22 +3,11 @@ import * as echarts from 'echarts';
 import { GOVERNMENTS } from '../data/governments';
 import { INDICATORS } from '../data/indicators';
 import { SOURCES } from '../data/sources';
-import { DataStatus, Government, Indicator, IndicatorObservation } from '../models/study.models';
+import { DataStatus, Indicator, IndicatorObservation } from '../models/study.models';
 import { BasicPricesComponent } from './basic-prices.component';
+import { AvailableObservation, buildGovernmentComparisons, comparisonChangeValue, GovernmentComparison, isTransitionYear } from './government-comparison';
 
 type ViewMode = 'history' | 'comparison' | 'combined';
-type AvailableObservation = IndicatorObservation & { value: number };
-
-interface GovernmentComparison {
-  government: Government;
-  count: number;
-  expected: number;
-  incomplete: boolean;
-  transition: boolean;
-  mean: number | null;
-  first: AvailableObservation | undefined;
-  last: AvailableObservation | undefined;
-}
 
 @Component({
   selector: 'app-indicators',
@@ -29,6 +18,7 @@ interface GovernmentComparison {
 export class IndicatorsComponent {
   private readonly historyChartElement = viewChild<ElementRef<HTMLDivElement>>('historyChart');
   private readonly comparisonChartElement = viewChild<ElementRef<HTMLDivElement>>('comparisonChart');
+  private readonly changeChartElement = viewChild<ElementRef<HTMLDivElement>>('changeChart');
   private readonly pageTitle = viewChild<ElementRef<HTMLElement>>('pageTitle');
   private readonly sourceById = new Map(SOURCES.map(source => [source.id, source]));
   private readonly numberFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
@@ -55,6 +45,7 @@ export class IndicatorsComponent {
       observation.status !== 'pending' && observation.value !== null && Number.isFinite(observation.value)));
   readonly hasIllustrative = computed(() => this.rows().some(observation => observation.status === 'illustrative'));
   readonly hasPreliminary = computed(() => this.rows().some(observation => observation.status === 'preliminary'));
+  readonly hasSeriesBreaks = computed(() => this.observations().some(observation => observation.seriesBreakBefore));
   readonly transitionYearsInRange = computed(() => {
     const observations = this.observations();
     if (!observations.length) return [];
@@ -68,7 +59,9 @@ export class IndicatorsComponent {
   readonly comparisonAvailable = computed(() => {
     const indicator = this.selected();
     if (!indicator || !['verified', 'preliminary'].includes(indicator.status) ||
-        !indicator.comparison.homogeneous || indicator.comparison.method === 'unavailable' ||
+        (indicator.comparison.segments?.length && !this.hasValidComparisonSegments(indicator)) ||
+        (!indicator.comparison.homogeneous && !indicator.comparison.segments?.length) ||
+        indicator.comparison.method === 'unavailable' ||
         !indicator.observations.some(observation => observation.status === 'verified')) return false;
     const years = new Set<number>();
     return indicator.observations.every(observation => {
@@ -87,24 +80,8 @@ export class IndicatorsComponent {
   readonly comparisons = computed<GovernmentComparison[]>(() => {
     const indicator = this.selected();
     if (!indicator || !this.comparisonAvailable()) return [];
-    const currentYear = new Date().getFullYear();
-    const observations = this.observations().filter(observation => observation.status === 'verified');
-    return GOVERNMENTS.map(government => {
-      const years = Array.from({ length: government.endYear - government.startYear + 1 },
-        (_, index) => government.startYear + index);
-      const completeCalendarYears = years.filter(year => year < currentYear);
-      const eligibleYears = completeCalendarYears.filter(year => !this.isTransition(year));
-      const values = observations.filter(observation => eligibleYears.includes(observation.year));
-      const transition = years.some(year => this.isTransition(year));
-      const incomplete = government.endYear >= currentYear || values.length < eligibleYears.length || transition;
-      return {
-        government, count: values.length, expected: eligibleYears.length, incomplete, transition,
-        mean: indicator.comparison.method === 'mean' && values.length
-          ? values.reduce((sum, observation) => sum + observation.value, 0) / values.length : null,
-        first: values[0],
-        last: values[values.length - 1]
-      };
-    });
+    return buildGovernmentComparisons(GOVERNMENTS, this.observations(), new Date().getFullYear(),
+      indicator.comparison.method, indicator.comparison.segments);
   });
 
   constructor() {
@@ -116,6 +93,8 @@ export class IndicatorsComponent {
       const historyElement = view === 'comparison' ? undefined : this.historyChartElement()?.nativeElement;
       const comparisonElement = view === 'history' || !this.comparisonAvailable()
         ? undefined : this.comparisonChartElement()?.nativeElement;
+      const changeElement = view === 'history' || !this.comparisonAvailable()
+        ? undefined : this.changeChartElement()?.nativeElement;
       const comparisons = this.comparisons();
       const charts: echarts.ECharts[] = [];
       const observers: ResizeObserver[] = [];
@@ -139,14 +118,30 @@ export class IndicatorsComponent {
         charts.push(chart);
         const representedStatuses = this.statuses.filter(status =>
           observations.some(observation => observation.status === status));
+        const segmentStarts = [firstYear, ...observations
+          .filter(observation => observation.seriesBreakBefore && observation.year > firstYear)
+          .map(observation => observation.year)];
+        const segments = segmentStarts.flatMap((start, segmentIndex) => {
+          const end = segmentStarts[segmentIndex + 1] ?? lastYear + 1;
+          return representedStatuses
+            .filter(status => observations.some(observation =>
+              observation.status === status && observation.year >= start && observation.year < end))
+            .map(status => ({ start, end, status }));
+        });
+        const historyMarkers = [
+          ...observations.filter(observation => observation.seriesBreakBefore && observation.status === 'verified')
+            .map(observation => ({ xAxis: String(observation.year), lineStyle: { color: '#c4b5fd', type: 'dashed' } })),
+          ...this.transitionYearsInRange()
+            .map(year => ({ xAxis: String(year), lineStyle: { color: '#e9b65b', type: 'solid' } }))
+        ];
         chart.setOption({
-          aria: { enabled: true, description: `Histórico anual de ${indicator.name}, em ${indicator.unit}. Status de validação na legenda; observações e proveniência na tabela. Anos de transição são destacados quando estão no intervalo.` },
+          aria: { enabled: true, description: `Histórico anual de ${indicator.name}, em ${indicator.unit}. Status de validação na legenda; observações, descontinuidades e proveniência na tabela. Anos de transição são destacados quando estão no intervalo.` },
           tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? `${this.format(value)} ${indicator.unit}` : 'Indisponível' },
           legend: { data: representedStatuses.map(status => `${indicator.name} · ${this.label(status)}`), textStyle: { color: '#dce7f2' }, top: 0 },
           grid: { left: 60, right: 24, top: 50, bottom: 55, containLabel: true },
           xAxis: { type: 'category', name: 'Ano', nameLocation: 'middle', nameGap: 32, data: years.map(String), axisLabel: { color: '#b4c3d3' }, axisLine: { lineStyle: { color: '#8296ad' } } },
           yAxis: { type: 'value', name: indicator.unit, nameTextStyle: { color: '#dce7f2' }, axisLabel: { color: '#b4c3d3' }, splitLine: { lineStyle: { color: '#23344a' } } },
-          series: representedStatuses.map((status, index) => ({
+          series: segments.map(({ start, end, status }, index) => ({
             name: `${indicator.name} · ${this.label(status)}`,
             type: 'line',
             connectNulls: false,
@@ -156,13 +151,16 @@ export class IndicatorsComponent {
             itemStyle: { color: statusColors[status] },
             data: years.map(year => {
               const observation = byYear.get(year);
-              return observation?.status === status ? observation.value : null;
+              return year >= start && year < end && observation?.status === status ? observation.value : null;
             }),
             markArea: index === 0 && transitionBands.length ? {
               silent: true,
               itemStyle: { color: 'rgba(233, 182, 91, 0.16)' },
               label: { color: '#ffe1a3' },
               data: transitionBands
+            } : undefined,
+            markLine: index === 0 && historyMarkers.length ? {
+              silent: true, symbol: 'none', label: { show: false }, data: historyMarkers
             } : undefined
           }))
         });
@@ -172,28 +170,62 @@ export class IndicatorsComponent {
       }
 
       if (comparisonElement && this.comparisonAvailable()) {
-        const chart = echarts.init(comparisonElement);
-        charts.push(chart);
-        const seriesName = indicator.comparison.method === 'mean' ? 'Média aritmética' : 'Valor final disponível';
-        chart.setOption({
-          aria: { enabled: true, description: `${seriesName} de ${indicator.name} por governo. Períodos incompletos são destacados e detalhados na tabela.` },
-          tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? `${this.format(value)} ${indicator.unit}` : 'Indisponível' },
-          legend: { data: [seriesName], textStyle: { color: '#dce7f2' }, top: 0 },
-          grid: { left: 60, right: 24, top: 50, bottom: 70, containLabel: true },
-          xAxis: { type: 'category', name: 'Governo', nameLocation: 'middle', nameGap: 45, data: comparisons.map(row => row.government.name), axisLabel: { color: '#b4c3d3', interval: 0, rotate: 20 }, axisLine: { lineStyle: { color: '#8296ad' } } },
-          yAxis: { type: 'value', name: indicator.unit, nameTextStyle: { color: '#dce7f2' }, axisLabel: { color: '#b4c3d3' }, splitLine: { lineStyle: { color: '#23344a' } } },
-          series: [{
-            name: seriesName,
-            type: 'bar',
-            data: comparisons.map(row => ({
-              value: indicator.comparison.method === 'mean' ? row.mean : row.last?.value ?? null,
-              itemStyle: { color: row.incomplete ? '#e9b65b' : '#22b8cf' }
-            }))
-          }]
+        const segmented = !!indicator.comparison.segments?.length;
+        const entries: Array<{ label: string; row?: GovernmentComparison; divider?: 'methodology' | 'transition' }> = [];
+        comparisons.forEach((row, index) => {
+          const previous = comparisons[index - 1];
+          if (segmented && previous && previous.segmentLabel !== row.segmentLabel) {
+            entries.push({ label: `Quebra ${row.startYear}`, divider: 'methodology' });
+          }
+          if (segmented && previous && previous.government.id !== row.government.id &&
+              previous.government.endYear === row.government.startYear &&
+              this.isTransition(row.government.startYear)) {
+            entries.push({ label: `Transição ${row.government.startYear}`, divider: 'transition' });
+          }
+          entries.push({
+            label: segmented ? `${row.government.name} (${row.startYear === row.endYear ? row.startYear : `${row.startYear}–${row.endYear}`})` : row.government.name,
+            row
+          });
         });
-        const observer = new ResizeObserver(() => chart.resize());
-        observer.observe(comparisonElement);
-        observers.push(observer);
+        const markers = entries.filter(entry => entry.divider).map(entry => ({
+          xAxis: entry.label,
+          lineStyle: { color: entry.divider === 'methodology' ? '#c4b5fd' : '#e9b65b', type: entry.divider === 'methodology' ? 'dashed' : 'solid' }
+        }));
+        const renderComparisonChart = (element: HTMLDivElement, change: boolean): void => {
+          const chart = echarts.init(element);
+          charts.push(chart);
+          const seriesName = change ? 'Variação entre observações' :
+            indicator.comparison.method === 'mean' ? 'Média aritmética' : 'Valor final disponível';
+          const seriesNames = segmented ? indicator.comparison.segments?.map(segment => segment.label) ?? [] : [seriesName];
+          const unit = change && indicator.comparison.changeMetric === 'percentage-points' ? 'p.p.' :
+            change && indicator.comparison.changeMetric === 'percent' ? '%' : indicator.unit;
+          chart.setOption({
+            aria: { enabled: true, description: `${seriesName} de ${indicator.name} por governo. Períodos, interrupções e cobertura são detalhados na tabela e legenda.` },
+            tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? `${this.format(value)} ${unit}` : 'Indisponível' },
+            legend: { data: seriesNames, textStyle: { color: '#dce7f2' }, top: 0, type: 'scroll', selectedMode: !segmented },
+            grid: { left: 60, right: 24, top: 50, bottom: segmented ? 110 : 70, containLabel: true },
+            xAxis: { type: 'category', name: 'Governo', nameLocation: 'middle', nameGap: segmented ? 85 : 45, data: entries.map(entry => entry.label), axisLabel: { color: '#b4c3d3', interval: 0, rotate: segmented ? 35 : 20 }, axisLine: { lineStyle: { color: '#8296ad' } } },
+            yAxis: { type: 'value', name: unit, nameTextStyle: { color: '#dce7f2' }, axisLabel: { color: '#b4c3d3' }, splitLine: { lineStyle: { color: '#23344a' } } },
+            series: seriesNames.map((name, index) => ({
+              name, type: 'bar', barGap: '-100%', barWidth: '45%',
+              data: entries.map(entry => {
+                const row = entry.row;
+                if (!row || (segmented && row.segmentLabel !== name)) return null;
+                const value = change ? comparisonChangeValue(row, indicator.comparison.changeMetric)
+                  : indicator.comparison.method === 'mean' ? row.mean : row.last?.value ?? null;
+                return { value, itemStyle: { color: segmented ? (index === 0 ? '#c4b5fd' : '#22b8cf') : (row.incomplete ? '#e9b65b' : '#22b8cf') } };
+              }),
+              markLine: index === 0 && markers.length ? {
+                silent: true, symbol: 'none', label: { show: false }, data: markers
+              } : undefined
+            }))
+          });
+          const observer = new ResizeObserver(() => chart.resize());
+          observer.observe(element);
+          observers.push(observer);
+        };
+        renderComparisonChart(comparisonElement, false);
+        if (segmented && changeElement) renderComparisonChart(changeElement, true);
       }
 
       onCleanup(() => {
@@ -238,12 +270,15 @@ export class IndicatorsComponent {
     return observation.provenance?.description || names || 'Proveniência não registrada.';
   }
   isTransition(year: number): boolean {
-    return GOVERNMENTS.filter(government => year >= government.startYear && year <= government.endYear).length > 1;
+    return isTransitionYear(year, GOVERNMENTS);
   }
   comparisonChange(row: GovernmentComparison): string {
     const metric = this.selected()?.comparison.changeMetric;
     if (!metric || metric === 'none') return 'Não aplicável';
     if (!row.first || !row.last) return 'Indisponível';
+    if (this.selected()?.comparison.segments?.length && row.first.year === row.last.year) {
+      return 'Indisponível: apenas uma observação';
+    }
     const difference = row.last.value - row.first.value;
     if (metric === 'percentage-points') return `${this.format(difference)} p.p.`;
     if (metric === 'percent') {
@@ -252,6 +287,19 @@ export class IndicatorsComponent {
         : 'Não calculável: valor inicial não positivo';
     }
     return `${this.format(difference)} ${this.selected()?.unit ?? ''}`.trim();
+  }
+  private hasValidComparisonSegments(indicator: Indicator): boolean {
+    const segments = indicator.comparison.segments;
+    const verified = indicator.observations.filter(observation => observation.status === 'verified')
+      .slice().sort((a, b) => a.year - b.year);
+    if (!segments?.length || !verified.length || segments[0].startYear > verified[0].year) return false;
+    if (segments.some((segment, index) => !Number.isInteger(segment.startYear) || !segment.label.trim() ||
+      (index > 0 && segment.startYear <= segments[index - 1].startYear))) return false;
+    if (new Set(segments.map(segment => segment.label)).size !== segments.length) return false;
+    const breaks = verified.filter(observation => observation.seriesBreakBefore && observation.year > verified[0].year)
+      .map(observation => observation.year);
+    return breaks.length === segments.length - 1 &&
+      breaks.every((year, index) => year === segments[index + 1].startYear);
   }
   private hasTrustedProvenance(observation: IndicatorObservation): boolean {
     const provenance = observation.provenance;
