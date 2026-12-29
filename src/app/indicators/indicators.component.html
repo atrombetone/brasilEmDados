@@ -1,0 +1,173 @@
+<section class="page indicators-page">
+  @if (selected(); as indicator) {
+    <button type="button" class="back-button" (click)="back()">← Voltar ao catálogo</button>
+    <div class="page-heading detail-heading">
+      <div>
+        <div class="eyebrow">{{ indicator.category }} · INDICADOR</div>
+        <h1 #pageTitle tabindex="-1">{{ indicator.name }}</h1>
+        <p>{{ indicator.description }}</p>
+      </div>
+      <span class="status-pill" [class.demo]="indicator.status === 'illustrative'" [class.pending]="indicator.status === 'pending'">{{ label(indicator.status) }}</span>
+    </div>
+
+    @if (indicator.id === 'basic-prices') {
+      <app-basic-prices [sources]="references(indicator)" />
+    } @else {
+    <div class="detail-meta">
+      <div><span>Unidade</span><strong>{{ indicator.unit }}</strong></div>
+      <div><span>Periodicidade</span><strong>{{ indicator.periodicity }}</strong></div>
+      <div><span>Medida da série anual</span><strong>{{ indicator.annualMeasure }}</strong></div>
+      <div><span>Data da última atualização</span><strong>{{ indicator.updatedAt || 'Data não registrada' }}</strong></div>
+      <div><span>Referência institucional</span>
+        <strong>@for (source of references(indicator); track source.id; let last = $last) {
+          <a [href]="source.url" target="_blank" rel="noopener noreferrer">{{ source.name }} ↗</a>@if (!last) {, }
+        } @empty { Não registrada }
+        </strong>
+      </div>
+    </div>
+    <p class="reference-note">Referências institucionais orientam a pesquisa; não são fontes rastreáveis das observações até que a série seja conferida.</p>
+
+    @if (indicator.status === 'illustrative' || hasIllustrative()) {
+      <div class="notice" role="note"><span class="notice-icon" aria-hidden="true">!</span><div><b>Série demonstrativa — não são dados oficiais</b><p>Os valores sintéticos são exibidos apenas para demonstrar a interface. Não os use em conclusões ou comparações entre governos.</p></div></div>
+    } @else if (hasPreliminary()) {
+      <div class="notice" role="note"><span class="notice-icon" aria-hidden="true">!</span><div><b>A série contém observações preliminares</b><p>Essas observações aparecem identificadas no histórico, mas ficam fora dos cálculos comparativos; a cobertura mostra os anos não incluídos.</p></div></div>
+    } @else if (indicator.status !== 'verified') {
+      <div class="notice" role="note"><span class="notice-icon" aria-hidden="true">!</span><div><b>Série não verificada</b><p>Consulte o status e a proveniência de cada observação; não use a série para comparação entre governos antes da validação.</p></div></div>
+    }
+
+    <div class="view-controls" role="group" aria-label="Visualização do indicador">
+      <button type="button" [attr.aria-pressed]="view() === 'history'" (click)="setView('history')">Histórico anual</button>
+      <button type="button" [attr.aria-pressed]="view() === 'comparison'" (click)="setView('comparison')">Comparação entre governos</button>
+      <button type="button" [attr.aria-pressed]="view() === 'combined'" (click)="setView('combined')">Visão combinada</button>
+    </div>
+
+    @if (view() !== 'comparison') {
+      <section class="panel content-panel" aria-labelledby="history-heading">
+        <h2 id="history-heading">Histórico anual</h2>
+        <p>Ano civil · {{ indicator.unit }}. Anos com sobreposição de governos são identificados como transição.</p>
+        @if (observations().length) {
+          <div #historyChart class="history-chart" role="img" [attr.aria-label]="'Gráfico histórico de ' + indicator.name + '. Dados disponíveis na tabela a seguir.'"></div>
+          @if (transitionYearsInRange().length) {
+            <p class="chart-note">Faixa destacada: ano de transição entre governos; a observação anual não é atribuída integralmente a nenhum deles.</p>
+          }
+        } @else {
+          <div class="empty-state">Nenhuma observação anual disponível para o gráfico. Valores pendentes não são exibidos como zero.</div>
+        }
+        @if (rows().length) {
+          <div class="table-scroll">
+            <table>
+              <caption>Observações anuais de {{ indicator.name }}</caption>
+              <thead><tr><th scope="col">Ano</th><th scope="col">Valor ({{ indicator.unit }})</th><th scope="col">Status</th><th scope="col">Proveniência e notas</th></tr></thead>
+              <tbody>
+                @for (observation of rows(); track $index) {
+                  <tr>
+                    <th scope="row">{{ observation.year }} @if (isTransition(observation.year)) { <span class="transition">Transição</span> }</th>
+                    <td>{{ observationValue(observation) }}</td>
+                    <td>{{ label(observation.status) }}</td>
+                    <td>
+                      {{ observationSources(observation) }}
+                      @if (observation.provenance; as provenance) {
+                        <a [href]="provenance.url" target="_blank" rel="noopener noreferrer">Registro da observação ↗</a>
+                        <span> Acesso: {{ provenance.accessedAt || 'não registrado' }}.</span>
+                      }
+                      @if (observation.note) { <span> {{ observation.note }}</span> }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @if (view() !== 'history') {
+      <section class="panel content-panel" aria-labelledby="comparison-heading">
+        <h2 id="comparison-heading">Comparação entre governos</h2>
+        <p>{{ indicator.comparison.explanation }}</p>
+        <p>Somente observações verificadas de anos completos e sem sobreposição são comparadas. Observações preliminares ficam fora dos cálculos. O ano de 2016 é transição entre Dilma 2 e Temer e não é atribuído a nenhum dos dois.</p>
+        @if (!comparisonAvailable()) {
+          <div class="empty-state"><strong>Comparação indisponível.</strong> Exige série verificada, homogênea, método adequado e proveniência rastreável para todas as observações. Dados demonstrativos ou pendentes não são comparados.</div>
+        } @else {
+          <div #comparisonChart class="history-chart" role="img" [attr.aria-label]="'Gráfico de comparação de ' + indicator.name + ' entre governos. Dados detalhados na tabela a seguir.'"></div>
+          <div class="table-scroll">
+            <table>
+              <caption>Comparação por governo · cobertura sobre anos sem transição</caption>
+              <thead><tr><th scope="col">Governo</th><th scope="col">Cobertura</th><th scope="col">Situação</th>
+                <th scope="col">Valor inicial</th><th scope="col">Valor final</th>
+                @if (indicator.comparison.method === 'mean') { <th scope="col">Média ({{ indicator.unit }})</th> }
+                @if (indicator.comparison.changeMetric !== 'none') {
+                  <th scope="col">{{ indicator.comparison.changeMetric === 'percent' ? 'Variação no período (%)' : indicator.comparison.changeMetric === 'percentage-points' ? 'Variação (p.p.)' : 'Variação absoluta' }}</th>
+                }
+              </tr></thead>
+              <tbody>
+                @for (row of comparisons(); track row.government.id) {
+                  <tr>
+                    <th scope="row">{{ row.government.name }} <small>{{ row.government.startYear }}–{{ row.government.endYear }}</small></th>
+                    <td>{{ row.count }} / {{ row.expected }} anos</td>
+                    <td>{{ row.incomplete ? 'Incompleta' : 'Completa' }}@if (row.transition) { · ano de transição excluído }</td>
+                    <td>{{ row.first ? format(row.first.value) + ' (' + row.first.year + ')' : 'Indisponível' }}</td>
+                    <td>{{ row.last ? format(row.last.value) + ' (' + row.last.year + ')' : 'Indisponível' }}</td>
+                    @if (indicator.comparison.method === 'mean') { <td>{{ row.mean !== null ? format(row.mean) : 'Indisponível' }}</td> }
+                    @if (indicator.comparison.changeMetric !== 'none') {
+                      <td>{{ comparisonChange(row) }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p>Períodos em curso, anos de transição excluídos e lacunas tornam a cobertura incompleta. A comparação não demonstra causalidade.</p>
+        }
+      </section>
+    }
+
+    <section class="panel content-panel methodology" aria-labelledby="method-heading">
+      <h2 id="method-heading">Definição e metodologia</h2>
+      <dl>
+        <div><dt>Definição</dt><dd>{{ indicator.description }}</dd></div>
+        <div><dt>Interpretação</dt><dd>{{ indicator.interpretation }}</dd></div>
+        <div><dt>Metodologia</dt><dd>{{ indicator.methodology }}</dd></div>
+        <div><dt>Periodicidade</dt><dd>{{ indicator.periodicity }}</dd></div>
+        <div><dt>Limitações</dt><dd>{{ indicator.limitations }}</dd></div>
+        <div><dt>Mudanças metodológicas</dt><dd>
+          {{ indicator.methodologicalChanges }}
+          @if (indicator.methodologicalReferences; as references) {
+            <ul class="methodology-references">
+              @for (reference of references; track reference.url) {
+                <li><a [href]="reference.url" target="_blank" rel="noopener noreferrer">{{ reference.title }} ↗</a></li>
+              }
+            </ul>
+          }
+        </dd></div>
+        <div><dt>Instituições de referência</dt><dd>
+          @for (source of references(indicator); track source.id; let last = $last) {
+            <a [href]="source.url" target="_blank" rel="noopener noreferrer">{{ source.institution }} ↗</a>@if (!last) {; }
+          } @empty { Não registradas. }
+        </dd></div>
+      </dl>
+    </section>
+    }
+  } @else {
+    <div class="page-heading"><div><div class="eyebrow">BASE DE DADOS · INDICADORES</div><h1 #pageTitle tabindex="-1">Indicadores</h1><p>Catálogo de métricas, conceitos, metodologia e situação de validação.</p></div></div>
+    <p class="reference-note">As instituições indicadas são referências de pesquisa, não fontes rastreáveis das observações até a conferência da série.</p>
+    <div class="filters">
+      <div><label for="indicator-search">Buscar por nome ou descrição</label><input id="indicator-search" type="search" [value]="search()" (input)="setSearch($event)" placeholder="Buscar indicador"></div>
+      <div><label for="indicator-category">Categoria</label><select id="indicator-category" [value]="category()" (change)="setCategory($event)"><option value="all">Todas as categorias</option>@for (item of categories; track item) { <option [value]="item">{{ item }}</option> }</select></div>
+      <div><label for="indicator-status">Status</label><select id="indicator-status" [value]="status()" (change)="setStatus($event)"><option value="all">Todos os status</option>@for (item of statuses; track item) { <option [value]="item">{{ label(item) }}</option> }</select></div>
+    </div>
+    <p class="result-count" aria-live="polite">{{ filtered().length }} indicador(es)</p>
+    <div class="catalog-grid">
+      @for (indicator of filtered(); track indicator.id) {
+        <article class="panel catalog-card">
+          <div class="card-top"><span class="category">{{ indicator.category }}</span><span class="status-pill" [class.demo]="indicator.status === 'illustrative'" [class.pending]="indicator.status === 'pending'">{{ label(indicator.status) }}</span></div>
+          <h2>{{ indicator.name }}</h2><p>{{ indicator.description }}</p>
+          <dl><div><dt>Unidade</dt><dd>{{ indicator.unit }}</dd></div><div><dt>Periodicidade</dt><dd>{{ indicator.periodicity }}</dd></div><div><dt>Fonte principal</dt><dd>@for (source of references(indicator); track source.id; let last = $last) { {{ source.name }}@if (!last) {, } } @empty { Não registrada }</dd></div></dl>
+          <button type="button" class="detail-button" (click)="select(indicator)">Ver detalhes <span class="visually-hidden">de {{ indicator.name }}</span> →</button>
+        </article>
+      } @empty {
+        <div class="panel empty-state">Nenhum indicador encontrado para os filtros selecionados.</div>
+      }
+    </div>
+  }
+</section>

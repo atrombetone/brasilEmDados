@@ -1,0 +1,56 @@
+<div class="detail-meta">
+  <div><span>Unidade</span><strong>R$ por unidade indicada</strong></div>
+  <div><span>Periodicidade</span><strong>Mensal</strong></div>
+  <div><span>Origem</span><strong>CSV de estimativas fornecido</strong></div>
+  <div><span>Fontes de referência</span><strong>
+    @for (source of sources(); track source.id; let last = $last) {
+      <a [href]="source.url" target="_blank" rel="noopener noreferrer">{{ source.name }} ↗</a>@if (!last) {, }
+    } @empty { Não registradas }
+  </strong></div>
+</div>
+<div class="notice price-notice" role="note">
+  <span class="notice-icon" aria-hidden="true">!</span>
+  <div><b>Estimativas foram extraídas de sites de referência - vide detalhes no rodapé</b>
+    <p>Os valores são estimativas baseadas em preços de referência de São Paulo e na variação do IPCA, não preços efetivamente observados em cada mês ou buscando eventuais promoções.</p>
+  </div>
+</div>
+<section class="panel content-panel" aria-labelledby="prices-heading">
+  <h2 id="prices-heading">Evolução mensal dos preços estimados</h2>
+  <p>Valores nominais, sem descontar a inflação. Cada produto tem uma unidade de venda própria.</p>
+  @if (data.length) {
+    <div class="price-filter">
+      <label for="price-product">Produto</label>
+      <select id="price-product" [value]="selectedProduct()" (change)="selectProduct($event)">
+        <option value="all">Todos os produtos</option>
+        @for (product of products; track product.key) { <option [value]="product.key">{{ product.label }}</option> }
+      </select>
+    </div>
+    <div #chart class="history-chart price-chart" role="img" aria-label="Gráfico de preços mensais estimados. Valores disponíveis na tabela a seguir."></div>
+    <div class="table-scroll">
+      <table>
+        <caption>Estimativas mensais em reais por unidade indicada</caption>
+        <thead><tr><th scope="col">Mês</th>@for (product of visibleProducts(); track product.key) { <th scope="col">{{ product.label }}</th> }</tr></thead>
+        <tbody>
+          @for (row of data; track row.month) {
+            <tr><th scope="row">{{ formatMonth(row.month) }}</th>@for (product of visibleProducts(); track product.key) { <td>{{ price(row, product.key) }}</td> }</tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="empty-state">Nenhuma estimativa de preço disponível.</div>
+  }
+</section>
+<section class="panel content-panel methodology" aria-labelledby="price-method-heading">
+  <h2 id="price-method-heading">Definição e limitações</h2>
+  <p>Os valores apresentados são <strong>estimativas de preços em reais</strong>, calculadas a partir de preços de referência observados pelo DIEESE em São Paulo, em maio de 2019, atualizados com base nas variações acumuladas do grupo Alimentação no Domicílio, do IPCA/IBGE.</p>
+  <p>Para distribuir a inflação ao longo dos meses, foi utilizada uma taxa mensal equivalente composta, derivada da variação acumulada de cada ano. Esse procedimento produz uma trajetória estimada e suavizada, não reproduzindo as oscilações mensais efetivamente observadas em cada produto.</p>
+  <p><strong>Fontes utilizadas:</strong></p>
+  <ul>
+    <li><strong>DIEESE:</strong> Boletim de Conjuntura nº 55 — preços médios dos produtos em São Paulo, utilizados como referência inicial.</li>
+    <li><strong>IBGE:</strong> Sistema SIDRA — tabela 1419 (série histórica do IPCA até 2019) e tabela 7060 (série a partir de 2020).</li>
+    <li><strong>IBGE:</strong> Fascículo de Indicadores do IPCA/INPC — novembro de 2026.</li>
+  </ul>
+  <p>Os valores foram previamente calculados e armazenados no CSV, sem fórmulas. A série compreende janeiro de 2019 a novembro de 2026. Dezembro de 2026 não foi incluído, pois o IPCA do mês ainda não havia sido divulgado.</p>
+  <p><strong>Importante:</strong> os valores posteriores a maio de 2019 são estimativas atualizadas por um índice geral de alimentação no domicílio, e não preços médios efetivamente coletados para cada produto. Portanto, devem ser utilizados para análise ilustrativa de evolução monetária, não como comprovação de preços praticados no varejo.</p>
+</section>

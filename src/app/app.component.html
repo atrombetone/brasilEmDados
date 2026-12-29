@@ -1,0 +1,74 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><span class="brand-bars"><i></i><i></i><i></i></span></div>
+      <div><strong>BRASIL <span>EM DADOS</span></strong><small>INTELIGÊNCIA PÚBLICA</small></div>
+    </div>
+    <div class="workspace-label">WORKSPACE</div>
+    <nav>
+      <button [class.active]="activeNav()==='overview'" (click)="navigate('overview')"><span>▦</span> Visão geral</button>
+      <button [class.active]="activeNav()==='governments'" (click)="navigate('governments')"><span>◷</span> Governos</button>
+      <button [class.active]="activeNav()==='indicators'" (click)="navigate('indicators')"><span>▥</span> Indicadores</button>
+      <button [class.active]="activeNav()==='evidence'" (click)="navigate('evidence')"><span>◎</span> Análise crítica</button>
+      <button [class.active]="activeNav()==='sources'" (click)="navigate('sources')"><span>▤</span> Fontes e referências</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="private-tag"><span class="lock">◆</span><div><b>Projeto privado</b><small>Ambiente de estudo local</small></div></div>
+      <div class="sidebar-foot">BRASIL EM DADOS <span>v0.1.0</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="breadcrumb">Estudo nacional <span>/</span> <b>{{ activeNav()==='overview' ? 'Visão geral' : activeNav()==='governments' ? 'Governos' : activeNav()==='indicators' ? 'Indicadores' : activeNav()==='evidence' ? 'Análise crítica' : 'Fontes e referências' }}</b></div>
+      <div class="top-actions"><span class="live-dot"></span><span>Dados atualizados manualmente</span><div class="avatar">BD</div></div>
+    </header>
+
+    <section class="page" *ngIf="activeNav()==='overview'">
+      <div class="page-heading">
+        <div><div class="eyebrow">PAINEL DE INTELIGÊNCIA · BRASIL 2003—2026</div><h1>Visão geral</h1><p>Acompanhe indicadores, compare períodos e investigue os resultados das políticas públicas brasileiras.</p></div>
+        <div class="period-control"><label>PERÍODO DE ANÁLISE</label><select (change)="onGovernmentChange($event)"><option value="all">Todos os governos · 2003–2026</option><option *ngFor="let g of governments" [value]="g.id">{{g.name}} · {{g.startYear}}–{{g.endYear}}</option></select></div>
+      </div>
+
+      <div class="notice"><span class="notice-icon">!</span><div><b>Ambiente em construção — dados demonstrativos</b><p>Os gráficos ilustrativos ainda não representam uma base histórica validada. Não utilize esses valores para conclusões. Cada série deverá ser conferida na fonte original antes da publicação.</p></div><span class="notice-status">VALIDAÇÃO PENDENTE</span></div>
+
+      <div class="section-row"><div><h2>Painel de indicadores</h2><p>Visão resumida das dimensões acompanhadas pelo estudo.</p></div><button class="text-button" (click)="navigate('indicators')">Ver todos os indicadores ↗</button></div>
+      <div class="metric-grid">
+        <article class="metric-card"><div class="metric-top"><span>ATIVIDADE ECONÔMICA</span><span class="metric-icon cyan">↗</span></div><strong>PIB real</strong><div class="metric-value">— <small>% a.a.</small></div><div class="metric-foot"><span class="status-pill demo">Série demonstrativa</span><span>IBGE</span></div></article>
+        <article class="metric-card"><div class="metric-top"><span>PREÇOS</span><span class="metric-icon amber">◉</span></div><strong>IPCA</strong><div class="metric-value">{{formatMetricValue(latestIpcaObservation?.value)}} <small>% a.a.</small></div><div class="metric-foot"><span class="status-pill" [class.pending]="latestIpcaStatus!=='verified'">{{latestIpcaObservation?.year ?? '—'}} · {{latestIpcaStatus==='verified'?'Verificado':latestIpcaStatus==='preliminary'?'Preliminar':latestIpcaStatus==='illustrative'?'Demonstrativo':'Pendente'}}</span><span>IBGE</span></div></article>
+        <article class="metric-card"><div class="metric-top"><span>MERCADO DE TRABALHO</span><span class="metric-icon green">⌁</span></div><strong>Desocupação</strong><div class="metric-value">— <small>%</small></div><div class="metric-foot"><span class="status-pill pending">A validar</span><span>IBGE</span></div></article>
+        <article class="metric-card"><div class="metric-top"><span>CONTAS PÚBLICAS</span><span class="metric-icon red">▤</span></div><strong>Dívida bruta</strong><div class="metric-value">— <small>% do PIB</small></div><div class="metric-foot"><span class="status-pill pending">A validar</span><span>Banco Central</span></div></article>
+      </div>
+
+      <div class="chart-grid">
+        <article class="panel chart-panel"><div class="panel-heading"><div><h3>Evolução do PIB real</h3><p>Variação anual · série ilustrativa</p></div><span class="chart-tag">DEMO</span></div><div #gdpChart class="chart"></div><div class="chart-caption"><span class="legend-dot"></span> Série sintética para demonstrar a visualização. <b>Não são dados oficiais.</b></div></article>
+        <article class="panel chart-panel"><div class="panel-heading"><div><h3>Comparação entre governos</h3><p>Exemplo de gráfico comparativo</p></div><span class="chart-tag">DEMO</span></div><div #governmentChart class="chart"></div><div class="chart-caption">Valores ilustrativos. A comparação final usará séries IBGE harmonizadas.</div></article>
+      </div>
+
+      <div class="lower-grid">
+        <article class="panel"><div class="panel-heading"><div><h3>Trilha de pesquisa</h3><p>Etapas do estudo</p></div><span class="small-count">01 / 05</span></div><div class="phase-list"><div class="phase-item current"><span class="phase-number">01</span><div><b>Economia e situação fiscal</b><small>PIB, inflação, emprego, renda e dívida</small></div><span class="phase-state">EM ANDAMENTO</span></div><div class="phase-item"><span class="phase-number">02</span><div><b>Políticas sociais</b><small>Saúde, educação e desigualdade</small></div><span class="phase-state">PRÓXIMA</span></div><div class="phase-item"><span class="phase-number">03</span><div><b>Segurança e gestão</b><small>Violência, transparência e eficiência</small></div><span class="phase-state">PLANEJADA</span></div><div class="phase-item"><span class="phase-number">04</span><div><b>Política externa</b><small>Comércio, diplomacia e desenvolvimento</small></div><span class="phase-state">PLANEJADA</span></div><div class="phase-item"><span class="phase-number">05</span><div><b>Balanço institucional</b><small>Promessas, entregas e síntese</small></div><span class="phase-state">PLANEJADA</span></div></div></article>
+        <article class="panel source-panel"><div class="panel-heading"><div><h3>Fontes prioritárias</h3><p>Instituições de referência</p></div><button class="icon-button" (click)="navigate('sources')">↗</button></div><a *ngFor="let s of sources.slice(0,5)" class="source-row" [href]="s.url" target="_blank" rel="noopener"><span class="source-symbol">{{s.name.slice(0,1)}}</span><span><b>{{s.name}}</b><small>{{s.institution}}</small></span><span class="external">↗</span></a></article>
+      </div>
+      <footer>BRASIL EM DADOS <span>Pesquisa, evidências e transparência.</span><span>Projeto independente · 2026</span></footer>
+    </section>
+
+    <section class="page" *ngIf="activeNav()==='governments'">
+      <div class="page-heading"><div><div class="eyebrow">SÉRIE HISTÓRICA · 2003—2026</div><h1>Governos</h1><p>Mandatos presidenciais incluídos no escopo da pesquisa.</p></div></div>
+      <div class="notice"><span class="notice-icon">i</span><div><b>Critério de comparação</b><p>Períodos de transição devem ser tratados com cuidado. Indicadores anuais não devem ser atribuídos integralmente a um presidente quando houve mudança de governo no decorrer do ano.</p></div></div>
+      <div class="government-grid"><article class="government-card" *ngFor="let g of governments"><div class="government-years">{{g.startYear}} — {{g.endYear}}</div><h3>{{g.name}}</h3><p>{{g.president}}</p><div class="government-meta"><span>{{g.party}}</span><span>Mandato presidencial</span></div></article></div>
+    </section>
+
+    <app-indicators *ngIf="activeNav()==='indicators'"></app-indicators>
+
+    <section class="page" *ngIf="activeNav()==='evidence'">
+      <div class="page-heading"><div><div class="eyebrow">INTERPRETAÇÃO E CONTEXTO</div><h1>Análise crítica</h1><p>Separação entre evidências, hipóteses, contexto e interpretação.</p></div></div>
+      <div class="notice"><span class="notice-icon">!</span><div><b>Não confundir dado com conclusão</b><p>Uma correlação não demonstra causalidade. Toda análise deverá apresentar evidências favoráveis, pontos de atenção, explicações alternativas e limitações.</p></div></div>
+      <div class="evidence-grid"><article class="panel evidence-card" *ngFor="let e of evidence"><span class="evidence-type" [class.good]="e.type==='favorable'" [class.warn]="e.type==='attention'">{{e.type==='favorable'?'EVIDÊNCIA FAVORÁVEL':e.type==='attention'?'PONTO DE ATENÇÃO':'CONTEXTO'}}</span><h3>{{e.title}}</h3><p>{{e.summary}}</p><span class="status-pill pending">Em investigação</span></article></div>
+    </section>
+
+    <section class="page" *ngIf="activeNav()==='sources'">
+      <div class="page-heading"><div><div class="eyebrow">RASTREABILIDADE · REFERÊNCIAS</div><h1>Fontes e referências</h1><p>Instituições prioritárias para coleta e conferência manual dos dados.</p></div></div>
+      <div class="source-grid"><article class="panel source-card" *ngFor="let s of sources"><div class="source-symbol large">{{s.name.slice(0,1)}}</div><h3>{{s.name}}</h3><p>{{s.institution}}</p><a [href]="s.url" target="_blank" rel="noopener">Acessar fonte original ↗</a></article></div>
+    </section>
+  </main>
+</div>
